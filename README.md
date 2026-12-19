@@ -50,7 +50,7 @@ CPU {cpu_usage} RAM {ram_usage} ↓{dl_mbytes}M/s ↑{ul_mbytes}M/s
 |---|---|---|
 | `{cpu_usage}` | CPU usage % (0 decimals) | `45%` |
 | `{cpu_frequency}` | Average CPU frequency in GHz (1 decimal) | `3.4GHz` |
-| `{cpu_power}` | CPU package power in W, from the RAPL energy counter (see below) | `18W` |
+| `{cpu_power}` | CPU package power in W, from the RAPL energy counter. Root-only by default, shows `--W` until you allow read access (see below) | `18W` |
 | `{ram_usage}` | RAM usage % | `67%` |
 | `{cpu_temp}` | CPU temperature in °C | `51°C` |
 | `{gpu_temp}` | GPU temperature in °C | `48°C` |

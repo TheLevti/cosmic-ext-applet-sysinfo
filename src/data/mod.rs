@@ -10,8 +10,10 @@ use std::{
     cell::LazyCell,
     collections::{HashMap, HashSet},
     fs,
+    io::ErrorKind,
     path::{Path, PathBuf},
     process::Command,
+    sync::Once,
     time::{Duration, Instant},
 };
 
@@ -157,7 +159,7 @@ pub(crate) struct CpuPower {
 impl CpuPower {
     fn refresh(&mut self) {
         let now = Instant::now();
-        let samples = Self::read_package_energy_uj();
+        let samples = Self::read_package_energy_uj(Path::new("/sys/class/powercap"));
 
         self.watts = self.last_sample_at.and_then(|last| {
             let seconds = now.duration_since(last).as_secs_f64();
@@ -190,15 +192,29 @@ impl CpuPower {
     /// the same interface). Sub-zones (`intel-rapl:N:M`), the platform zone
     /// (`psys`) and the duplicate MMIO zones are skipped. All or nothing: if
     /// any package can't be read (`energy_uj` is root-only by default since
-    /// Linux 5.10), this is empty rather than a partial total.
-    fn read_package_energy_uj() -> HashMap<PathBuf, (u64, u64)> {
+    /// Linux 5.10), this is empty rather than a partial total. Missing
+    /// permission is logged once, since `--W` alone doesn't tell why.
+    fn read_package_energy_uj(base: &Path) -> HashMap<PathBuf, (u64, u64)> {
+        static PERMISSION_WARNING: Once = Once::new();
+
         let read = |path: PathBuf| {
-            fs::read_to_string(path)
+            fs::read_to_string(&path)
+                .inspect_err(|error| {
+                    if error.kind() == ErrorKind::PermissionDenied {
+                        PERMISSION_WARNING.call_once(|| {
+                            tracing::warn!(
+                                "{{cpu_power}} is unavailable, cannot read {}: {error}. \
+                                 The README has a udev rule that makes it readable",
+                                path.display()
+                            );
+                        });
+                    }
+                })
                 .ok()
                 .and_then(|c| c.trim().parse::<u64>().ok())
         };
 
-        fs::read_dir("/sys/class/powercap")
+        fs::read_dir(base)
             .into_iter()
             .flatten()
             .flatten()
@@ -960,6 +976,33 @@ impl Data {
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn package_energy_needs_read_permission() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base = std::env::temp_dir().join(format!("sysinfo-powercap-{}", std::process::id()));
+        for (zone, name) in [
+            ("intel-rapl:0", "package-0"),
+            ("intel-rapl:1", "psys"),
+            ("intel-rapl:0:0", "core"),
+        ] {
+            let dir = base.join(zone);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("name"), format!("{name}\n")).unwrap();
+            fs::write(dir.join("energy_uj"), "1000\n").unwrap();
+            fs::write(dir.join("max_energy_range_uj"), "5000\n").unwrap();
+        }
+        let energy = base.join("intel-rapl:0/energy_uj");
+
+        let readable = CpuPower::read_package_energy_uj(&base);
+        fs::set_permissions(&energy, fs::Permissions::from_mode(0o000)).unwrap();
+        let denied = CpuPower::read_package_energy_uj(&base);
+        fs::remove_dir_all(&base).unwrap();
+
+        assert_eq!(readable, HashMap::from([(energy, (1000, 5000))]));
+        assert!(denied.is_empty());
+    }
 
     mod find_cpu_temp {
         use super::*;
