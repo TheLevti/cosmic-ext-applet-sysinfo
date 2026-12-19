@@ -1,9 +1,9 @@
 use std::fmt::Debug;
 
 use crate::template::Variable::{
-    CpuFrequency, CpuPower, CpuTemp, CpuUsage, DiskRead, DiskUsage, DiskUsed, DiskWrite, DlSpeed,
-    GpuPower, GpuTemp, GpuUsage, NpuFrequency, NpuUsage, PublicIpv4, PublicIpv6, RamUsage, UlSpeed,
-    VramUsage,
+    CpuFrequency, CpuPower, CpuTemp, CpuUsage, DiskRead, DiskUsage, DiskUsed, DiskWrite, DlMbits,
+    DlMbytes, GpuPower, GpuTemp, GpuUsage, NpuFrequency, NpuUsage, PublicIpv4, PublicIpv6,
+    RamUsage, UlMbits, UlMbytes, VramUsage,
 };
 
 mod parse;
@@ -23,8 +23,8 @@ pub(crate) enum Variable {
     CpuTemp = 2,
     GpuTemp = 3,
     GpuUsage = 4,
-    DlSpeed = 5,
-    UlSpeed = 6,
+    DlMbytes = 5,
+    UlMbytes = 6,
     PublicIpv4 = 7,
     PublicIpv6 = 8,
     NpuUsage = 9,
@@ -35,18 +35,22 @@ pub(crate) enum Variable {
     DiskUsed = 14,
     DiskUsage = 15,
     CpuFrequency = 16,
-    CpuPower = 17,
-    GpuPower = 18,
+    DlMbits = 17,
+    UlMbits = 18,
+    CpuPower = 19,
+    GpuPower = 20,
 }
 
-const ALL_VARIABLES: [Variable; 19] = [
+const ALL_VARIABLES: [Variable; 21] = [
     CpuUsage,
     RamUsage,
     CpuTemp,
     GpuTemp,
     GpuUsage,
-    DlSpeed,
-    UlSpeed,
+    DlMbytes,
+    UlMbytes,
+    DlMbits,
+    UlMbits,
     PublicIpv4,
     PublicIpv6,
     NpuUsage,
@@ -99,8 +103,10 @@ impl Debug for Requires {
                 CpuTemp => "cpu_temp",
                 GpuTemp => "gpu_temp",
                 GpuUsage => "gpu_usage",
-                DlSpeed => "dl_speed",
-                UlSpeed => "ul_speed",
+                DlMbytes => "dl_mbytes",
+                UlMbytes => "ul_mbytes",
+                DlMbits => "dl_mbits",
+                UlMbits => "ul_mbits",
                 PublicIpv4 => "pub_ipv4",
                 PublicIpv6 => "pub_ipv6",
                 NpuUsage => "npu_usage",
